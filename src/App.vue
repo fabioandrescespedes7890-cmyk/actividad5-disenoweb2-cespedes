@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import ProductForm from './components/ProductForm.vue'
 import ProductList from './components/ProductList.vue'
 import PurchaseSuggestions from './components/PurchaseSuggestions.vue'
+import OllamaChat from './components/OllamaChat.vue'
 import { useProducts } from './composables/useProducts.js'
 
 const {
@@ -203,6 +204,8 @@ onBeforeUnmount(() => {
         />
 
         <PurchaseSuggestions :suggestions="purchaseSuggestions" />
+
+        <OllamaChat :products="products" :suggestions="purchaseSuggestions" />
       </section>
     </main>
   </div>
