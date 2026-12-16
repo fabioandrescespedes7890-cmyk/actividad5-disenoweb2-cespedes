@@ -19,24 +19,27 @@ Los datos se guardan en `localStorage`, por lo que la app funciona por completo 
 
 | Elemento | Valor |
 | --- | --- |
-| Modelo | **`qwen2.5-coder:1.5b`** (1.5 parámetros, cuantización por defecto, ~986 MB) |
+| Modelo por defecto | **`qwen2.5-coder:1.5b`** (1.5 B de parámetros, ~986 MB; responde rápido, es el que se preselecciona) |
+| Segundo modelo | **`qwen3.5:4b`** (3,3 GB) y **`qwen3.5:0.8b`** (~600 MB) de la familia Qwen 3.5 (con modo razonamiento, visible en el chat) |
 | Versión del runtime | **Ollama `0.40.21`** (`ollama --version`) |
-| Familia | Qwen 2.5 (responde rápido, sin razonamiento largo) |
+| Selector | El desplegable **«Modelo»** lista automáticamente todos los modelos instalados (`GET /api/tags`) |
 
-Comando para descargarlo:
+Comandos para descargarlos:
 
 ```bash
-ollama pull qwen2.5-coder:1.5b
+ollama pull qwen2.5-coder:1.5b    # rápido, es el predeterminado del chat
+ollama pull qwen3.5:4b            # más potente (requiere ~4 GB de RAM libres)
+ollama pull qwen3.5:0.8b          # variante ligera de Qwen 3.5
 ```
 
 Verificación:
 
 ```bash
-ollama list            # debe aparecer qwen2.5-coder:1.5b
+ollama list            # deben aparecer los modelos descargados
 curl http://localhost:11434/api/tags
 ```
 
-> El componente lista los modelos instalados con `GET /api/tags` y deja elegir cualquier otro modelo descargado (por ejemplo `ollama pull llama3.2`).
+> **Nota de RAM:** cada modelo se carga completo en memoria al usarlo. En una PC con poca RAM (p. ej. 4 GB) conviene `qwen2.5-coder:1.5b` o `qwen3.5:0.8b`; si el sistema mata el proceso (`llama-server ... signal: killed`), es falta de memoria. El selector sigue funcionando: basta elegir un modelo más liviano.
 
 ---
 
@@ -77,14 +80,49 @@ npm run build
 npm run preview   # también en el puerto 5173
 ```
 
-### 3.4 Producción con NGINX (opcional, puerto 8080)
+### 3.4 Producción con NGINX (puerto 8080, local y externo)
 
-1. `npm run build`
-2. Copiar `nginx.conf` a `/etc/nginx/conf.d/inventario-ferreteria.conf` y ajustar el `root` a la carpeta `dist`.
-3. `sudo nginx -t && sudo systemctl reload nginx`
-4. Abrir el puerto 8080 en el firewall si aplica.
+El archivo `nginx.conf` ya incluye **el proxy `/ollama` hacia Ollama**, así que detrás de NGINX el chat funciona igual que en desarrollo (es el mismo mecanismo que usa Vite).
 
-> **Nota:** el proxy de Vite (`/ollama`) solo existe en `npm run dev` y `npm run preview`. Si sirves la app con NGINX hay que agregar un `location /ollama/ { proxy_pass http://127.0.0.1:11434/; }` equivalente.
+```bash
+# 1. Generar el build
+npm run build
+
+# 2. Instalar NGINX (si aún no está)
+sudo apt-get install -y nginx
+
+# 3. Publicar la configuración (ajusta el `root` si el proyecto vive en otra carpeta)
+sudo cp nginx.conf /etc/nginx/conf.d/inventario-ferreteria.conf
+#    root /home/live/proyectos/vue/inventario-ferreteria/dist;   ← ruta de esta entrega
+
+# 4. Validar y recargar
+sudo nginx -t && sudo systemctl reload nginx
+sudo systemctl enable nginx
+
+# 5. Abrir el puerto en el firewall si aplica
+sudo ufw allow 8080/tcp
+```
+
+URLs de acceso:
+
+| Desde | URL |
+| --- | --- |
+| Local | **http://localhost:8080** |
+| Externo (otro dispositivo de la red) | **http://172.25.4.218:8080** (o `http://<IP-de-la-PC>:8080`) |
+| Desarrollo (Vite) | http://localhost:5173 |
+
+Detalle de lo que hace `nginx.conf` con la IA:
+
+```nginx
+location /ollama/ {
+    proxy_pass http://127.0.0.1:11434/;   # /ollama/api/chat -> /api/chat
+    proxy_buffering off;                   # streaming token a token (sin esto el chat se "congela")
+    proxy_read_timeout 600s;               # primera respuesta = carga del modelo en RAM
+    proxy_set_header Origin "http://localhost";  # sin esto Ollama responde 403 por la IP
+}
+```
+
+> **Nota:** en desarrollo el proxy lo hace Vite (`/ollama` en `vite.config.js`); en producción lo hace NGINX. El chat detecta cuál está disponible y, si faltara, intenta conexión directa a `http://localhost:11434`.
 
 ---
 
@@ -92,7 +130,9 @@ npm run preview   # también en el puerto 5173
 
 ### 4.1 Cómo se realiza la llamada a la API
 
-El navegador **nunca** habla con `localhost:11434` directamente: Vite actúa de proxy. En `vite.config.js` se agregó:
+El navegador **nunca** habla con `localhost:11434` directamente: lo hace a través de un **proxy** con dos capas.
+
+**Desarrollo (`npm run dev` / `preview`) → Vite.** En `vite.config.js` se agregó:
 
 ```js
 const ollamaProxy = {
@@ -105,12 +145,24 @@ const ollamaProxy = {
 }
 ```
 
-y ese objeto se inyecta en `server.proxy` y `preview.proxy`. Así la app hace `fetch('/ollama/api/chat')` y Vite reenvía a `http://127.0.0.1:11434/api/chat`.
+ese objeto se inyecta en `server.proxy` y `preview.proxy`. Así la app hace `fetch('/ollama/api/chat')` y Vite reenvía a `http://127.0.0.1:11434/api/chat`.
 
-Dos llamadas a la API:
+**Producción (NGINX, puerto 8080)** → el bloque `location /ollama/` de `nginx.conf` hace exactamente lo mismo (ver sección 3.4).
+
+**Respaldo (fallback)** → si ninguno de los dos proxies responde, `OllamaChat.vue` intenta la conexión **directa** a `http://localhost:11434`. Las bases posibles están en `API_BASES` y se resuelven una sola vez en `loadModels()`, antes del primer mensaje:
+
+```js
+const API_BASES = ['/ollama', 'http://localhost:11434']
+let apiBase = '/ollama'   // se actualiza con la base que responda
+```
+
+**¿Por qué forzar `Origin: http://localhost`?** Ollama devuelve `403 Forbidden` si el header `Origin` trae una IP (p. ej. `http://172.25.4.218:8080`). Como el proxy entrega la respuesta **en el mismo origen** que la página, el navegador no valida CORS; solo hay que evitar que Ollama rechace la petición por servidor.
+
+Tres llamadas en juego:
 
 1. **`GET /ollama/api/tags`** → lista los modelos instalados para llenar el `<select>` y detectar si Ollama está disponible (`loadModels()` al montar el componente, y con el botón «Reconectar»).
 2. **`POST /ollama/api/chat`** con `stream: true` → mensaje en **streaming NDJSON**. Cada línea del cuerpo es un JSON con un fragmento de respuesta; se lee con `res.body.getReader()` + `TextDecoder` y se va concatenando al último mensaje.
+3. **`OPTIONS` (preflight)** → lo responde Ollama con `204` a través del proxy; el chat no lo maneja porque ocurre solo en la capa de red.
 
 El **system prompt** incluye el contexto real del inventario (generado por `inventoryContext()`): cada producto con `nombre | categoría | marca | Bs precio | Stock`, más la lista de productos con stock bajo de las sugerencias de compra. Además se le indica al modelo que responda en español, en bolivianos y que solo use esos datos.
 
@@ -121,6 +173,8 @@ El **system prompt** incluye el contexto real del inventario (generado por `inve
 | `src/components/OllamaChat.vue` | **Creado.** Componente completo del chat (template, lógica y estados). |
 | `src/App.vue` | **Modificado.** Importa `OllamaChat` y lo renderiza dentro de la columna del inventario: `<OllamaChat :products="products" :suggestions="purchaseSuggestions" />`. |
 | `vite.config.js` | **Modificado.** Proxy `/ollama` → `127.0.0.1:11434` en `server` y `preview`. |
+| `nginx.conf` | **Modificado.** `location /ollama/` en producción: proxy a Ollama con streaming sin buffering, `Origin` forzado y timeouts. |
+| `package.json` | **Modificado.** `"engines": { "node": ">=20.19" }` (requisito de Vite 8). |
 | `src/style.css` | **Modificado.** Bloque de estilos del chat (ver sección 5). |
 
 ### 4.3 Estados manejados (`ref` dentro de `OllamaChat.vue`)
@@ -136,6 +190,7 @@ El **system prompt** incluye el contexto real del inventario (generado por `inve
 | `errorMessage` | Mensajes de error (servicio caído, sin modelos, respuesta vacía, etc.). |
 | `messagesBox` | `ref` del div de mensajes para el auto-scroll (`scrollTop = scrollHeight`). |
 | `abortController` | Permite abortar la petición en curso con el botón «Detener». |
+| `apiBase` / `API_BASES` | Base de la API usada (`/ollama` o `http://localhost:11434`); se resuelve en `loadModels()` y la reutiliza `send()`. |
 
 Además se manejan: consultas rápidas (`QUICK_PROMPTS`), etiqueta de estado (`statusLabel`, calculada con `computed`) y limpieza del chat (`clearChat`).
 
@@ -166,6 +221,65 @@ El chat se integró al diseño existente reutilizando **las mismas variables CSS
 4. **Ollama apagado o sin modelos:** la app no debe romperse. **Solución:** estado triestado `ollamaOk` (`null/true/false`) con etiqueta de conexión en vivo, mensaje de error con el comando exacto a ejecutar (`ollama serve` / `ollama pull llama3.2`) y botón «Reconectar» que reintenta `loadModels()`.
 5. **Confusión de puertos entre la base y esta actividad:** el README/base hablaba del 8080 (NGINX) y el dev server quedó en **5173**. **Solución:** unificar documentación: desarrollo en 5173 (con proxy a Ollama) y 8080 reservado para NGINX en producción, dejando asentado que en NGINX hay que replicar el `location /ollama`.
 6. **El chat debía conocer el inventario sin exponer datos por fuera.** **Solución:** construir el `system prompt` en el cliente con `inventoryContext()` (productos + sugerencias de compra), de modo que todo se procesa en local: **sin servicios externos ni envío de datos a internet**.
+7. **El chat no funcionaba detrás de NGINX (500/504).** Tres causas: (a) `nginx.conf` no tenía el proxy a Ollama → se agregó `location /ollama/`; (b) el worker de nginx (`www-data`) no podía leer la carpeta del proyecto (`/home/...` con permisos `700`) → 500 en los estáticos, resuelto con permisos de tránsito (`chmod o+x`) o ajustando `root`; (c) la **primera** respuesta tarda porque Ollama carga el modelo en RAM y NGINX cortaba con **504** → `proxy_read_timeout 600s`.
+8. **`qwen3.5:4b` moría con `llama-server ... signal: killed`.** Era el **OOM killer**: el modelo (3,3 GB) no cabía en la RAM de la máquina de prueba (3,8 GB). **Solución:** documentar el requisito de RAM por modelo y ofrecer variantes livianas (`qwen3.5:0.8b`); el selector permite cambiar de modelo sin tocar código.
+
+---
+
+## 7. Checklist de verificación (máquina original y docente)
+
+### 7.1 Requisitos
+
+```bash
+node -v          # >= 20.19   (Vite 8)
+ollama --version # p. ej. 0.40.21
+ollama list      # al menos un modelo instalado
+nginx -v         # para servir en el puerto 8080
+```
+
+### 7.2 Pasos en la máquina original (`/home/live/proyectos/vue/inventario-ferreteria`)
+
+```bash
+# 1. Descomprimir el zip en esa ruta
+# 2. Instalar dependencias y buildear
+npm install && npm run build
+
+# 3. Modelos (si faltan)
+ollama pull qwen2.5-coder:1.5b
+ollama pull qwen3.5:4b          # o qwen3.5:0.8b si la RAM es justa
+
+# 4. Publicar NGINX
+sudo cp nginx.conf /etc/nginx/conf.d/inventario-ferreteria.conf
+sudo nginx -t && sudo systemctl reload nginx
+sudo systemctl enable nginx
+
+# 5. Servicio de Ollama activo
+ollama serve   # o: sudo systemctl start ollama
+```
+
+### 7.3 Pruebas que deben pasar
+
+| # | Prueba | Comando / acción | Resultado esperado |
+| --- | --- | --- | --- |
+| 1 | App en local | `curl -I http://localhost:8080` | `HTTP/1.1 200 OK` |
+| 2 | App en externo | Abrir **http://172.25.4.218:8080** | Página con el inventario |
+| 3 | Proxy de IA | `curl http://localhost:8080/ollama/api/tags` | JSON con la lista de modelos |
+| 4 | Estado del chat | Mirar la tarjeta «Chat IA de la ferretería» | Punto **verde** «Ollama local conectado» |
+| 5 | Selector | Desplegable «Modelo» | Lista todos los modelos de `ollama list` |
+| 6 | Respuesta | Escribir *«¿Qué productos tienen stock bajo?»* y enviar | Respuesta en streaming con productos reales |
+| 7 | Cambio de modelo | Elegir otro modelo y enviar otra pregunta | Responde con el modelo elegido |
+| 8 | Desarrollo | `npm run dev` → http://localhost:5173 | Mismo comportamiento que en 8080 |
+
+### 7.4 Solución rápida de problemas
+
+| Síntoma | Causa | Solución |
+| --- | --- | --- |
+| `403` de Ollama | El `Origin` trae la IP | Usar el proxy (`/ollama`) que fuerza `Origin: http://localhost` |
+| `500` en NGINX | `root` mal ajustado o permisos de la carpeta | Corregir `root` y `chmod o+x` de las carpetas padre |
+| `504` en la primera respuesta | Modelo lento en cargar / poca RAM | `proxy_read_timeout 600s` (ya incluido) y elegir modelo más liviano |
+| `llama-server ... signal: killed` | OOM: el modelo no cabe en RAM | `ollama pull qwen3.5:0.8b` y seleccionarlo |
+| «Ollama no disponible» | Servicio caído o sin modelos | `ollama serve` y `ollama pull <modelo>`; botón «Reconectar» |
+| Chat «congelado» | `proxy_buffering` activo en NGINX | Mantener `proxy_buffering off;` (ya incluido) |
 
 ---
 
@@ -177,5 +291,5 @@ El chat se integró al diseño existente reutilizando **las mismas variables CSS
 - `src/components/PurchaseSuggestions.vue` — Sugerencias de compra de la IA local.
 - `src/components/OllamaChat.vue` — **Chat con Ollama (Actividad 5).**
 - `src/App.vue` — Layout, estadísticas, búsqueda, avisos y montaje del chat.
-- `vite.config.js` — Puerto 5173, `host: '0.0.0.0'` y proxy `/ollama` → `127.0.0.1:11434`.
-- `nginx.conf` — Configuración de NGINX para servir `dist/` en el puerto 8080.
+- `vite.config.js` — Puerto 5173, `host: '0.0.0.0'` y proxy `/ollama` → `127.0.0.1:11434` (desarrollo).
+- `nginx.conf` — Puerto 8080: sirve `dist/` **y** hace de proxy `/ollama` → `127.0.0.1:11434` (producción, local y externo).
