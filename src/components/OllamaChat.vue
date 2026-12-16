@@ -16,6 +16,13 @@ const errorMessage = ref('')
 const messagesBox = ref(null)
 let abortController = null
 
+// Bases posibles de la API de Ollama, en orden de preferencia:
+// 1) el proxy /ollama (Vite en dev y NGINX en producción) -> sin CORS
+// 2) conexión directa a localhost:11434 (si no hay proxy, p. ej. sirviendo
+//    dist/ con cualquier servidor estático; Ollama permite el origen localhost)
+const API_BASES = ['/ollama', 'http://localhost:11434']
+let apiBase = '/ollama' // se resuelve en loadModels() antes del primer chat
+
 const QUICK_PROMPTS = [
   '¿Qué debo comprar urgente?',
   'Dame un resumen del inventario',
@@ -49,21 +56,28 @@ function inventoryContext() {
 }
 
 async function loadModels() {
-  try {
-    const res = await fetch('/ollama/api/tags')
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const data = await res.json()
-    models.value = (data.models ?? []).map((m) => m.name)
-    // Prefiere un modelo que responde directo (sin razonamiento largo tipo qwen3)
-    selectedModel.value =
-      models.value.find((m) => /qwen2\.5|llama|mistral|phi/i.test(m)) ?? models.value[0] ?? ''
-    ollamaOk.value = models.value.length > 0
-    if (!models.value.length) errorMessage.value = 'Ollama está activo pero no hay modelos instalados (prueba: ollama pull llama3.2).'
-  } catch {
-    ollamaOk.value = false
-    models.value = []
-    selectedModel.value = ''
+  for (const base of API_BASES) {
+    try {
+      const res = await fetch(`${base}/api/tags`)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = await res.json()
+      apiBase = base
+      models.value = (data.models ?? []).map((m) => m.name)
+      // Prefiere un modelo que responde directo (sin razonamiento largo tipo qwen3)
+      selectedModel.value =
+        models.value.find((m) => /qwen2\.5|llama|mistral|phi/i.test(m)) ?? models.value[0] ?? ''
+      ollamaOk.value = models.value.length > 0
+      errorMessage.value = models.value.length
+        ? ''
+        : 'Ollama está activo pero no hay modelos instalados (prueba: ollama pull qwen2.5-coder:1.5b).'
+      return
+    } catch {
+      // esta base no responde: se intenta la siguiente (proxy -> directa)
+    }
   }
+  ollamaOk.value = false
+  models.value = []
+  selectedModel.value = ''
 }
 
 async function scrollDown() {
@@ -87,7 +101,7 @@ async function send(promptText) {
 
   abortController = new AbortController()
   try {
-    const res = await fetch('/ollama/api/chat', {
+    const res = await fetch(`${apiBase}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: abortController.signal,
