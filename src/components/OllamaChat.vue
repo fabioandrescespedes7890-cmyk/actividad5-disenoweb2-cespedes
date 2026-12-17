@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   products: { type: Array, default: () => [] },
@@ -108,12 +108,21 @@ async function send(promptText) {
       body: JSON.stringify({
         model: selectedModel.value,
         stream: true,
-        options: { num_predict: 600 },
+        // think:false desactiva el modo razonamiento de los modelos qwen3/qwen3.5:
+        // sin esto escriben un largo "pensamiento" en vivo y tardan en responder
+        think: false,
+        // num_ctx reducido: la memoria es justa (4 GB) y un contexto más pequeño
+        // aligera la caché KV del modelo sin cortar el contexto del inventario
+        options: { num_predict: 600, num_ctx: 2048 },
         messages: [
           {
             role: 'system',
             content:
               'Eres el asistente de IA local de una ferretería en Bolivia. Responde en español, claro y breve. ' +
+              'IDENTIDAD: corres dentro de Ollama, en local. ' +
+              `Siempre que te pregunten «¿qué modelo eres?», «¿qué IA eres?» o «¿cómo te llamas?», tu respuesta DEBE empezar con el nombre exacto: "${selectedModel.value}". ` +
+              `Ejemplo — Usuario: ¿Qué modelo eres? Asistente: Soy ${selectedModel.value}, una IA local de esta ferretería. ` +
+              'Nunca digas que eres ChatGPT, Gemini, Claude, DeepSeek ni otro servicio, ni inventes otro nombre. ' +
               'Los precios están en bolivianos (Bs). Usa SOLO los datos del inventario que te doy; si algo no está, dilo.\n\n' +
               inventoryContext(),
           },
@@ -172,6 +181,16 @@ function clearChat() {
   messages.value = []
   errorMessage.value = ''
 }
+
+// Al cambiar de modelo se limpia la conversación: si no, el modelo nuevo ve en
+// el historial la respuesta del anterior y termina repitiendo su nombre
+// (p. ej. qwen3.5 respondiendo "soy qwen2.5-coder:1.5b").
+watch(selectedModel, (nuevo, anterior) => {
+  if (nuevo && anterior && nuevo !== anterior && messages.value.length) {
+    messages.value = []
+    errorMessage.value = ''
+  }
+})
 
 onMounted(loadModels)
 defineExpose({ loadModels })

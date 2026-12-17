@@ -166,6 +166,22 @@ Tres llamadas en juego:
 2. **`POST /ollama/api/chat`** con `stream: true` → mensaje en **streaming NDJSON**. Cada línea del cuerpo es un JSON con un fragmento de respuesta; se lee con `res.body.getReader()` + `TextDecoder` y se va concatenando al último mensaje.
 3. **`OPTIONS` (preflight)** → lo responde Ollama con `204` a través del proxy; el chat no lo maneja porque ocurre solo en la capa de red.
 
+**Opciones del request** (`body` de `POST /api/chat`):
+
+```js
+{
+  model: selectedModel.value,
+  stream: true,
+  think: false,                        // apaga el modo razonamiento (qwen3 / qwen3.5)
+  options: { num_predict: 600, num_ctx: 2048 },
+}
+```
+
+- **`think: false`** → sin esto, los modelos `qwen3.5` escriben un párrafo largo de «pensamiento» en vivo antes de responder y un simple *hola* tarda muchísimo. Con `false` responden directo (probado en `qwen2.5-coder:1.5b` y `qwen3.5`, sin errores en ninguno de los dos).
+- **`num_ctx: 2048`** → reduce la caché KV del modelo a la mitad; la memoria de la máquina de prueba es justa (4 GB) y esto aligera el uso de RAM sin cortar el contexto del inventario.
+- **Identidad del modelo** → el *system prompt* incluye el nombre exacto de `selectedModel` con un ejemplo de respuesta («Usuario: ¿Qué modelo eres? → Soy *qwen3.5:0.8b*, una IA local de esta ferretería»), así el modelo responde correctamente su nombre en lugar de inventarse uno.
+- **Chat limpio al cambiar de modelo** → un `watch(selectedModel)` borra la conversación; si no, el modelo nuevo ve en el historial la respuesta del anterior y repite su nombre (p. ej. `qwen3.5` respondiendo «soy qwen2.5-coder:1.5b»).
+
 El **system prompt** incluye el contexto real del inventario (generado por `inventoryContext()`): cada producto con `nombre | categoría | marca | Bs precio | Stock`, más la lista de productos con stock bajo de las sugerencias de compra. Además se le indica al modelo que responda en español, en bolivianos y que solo use esos datos.
 
 ### 4.2 Componente creado y componentes modificados
@@ -226,6 +242,7 @@ El chat se integró al diseño existente reutilizando **las mismas variables CSS
 6. **El chat debía conocer el inventario sin exponer datos por fuera.** **Solución:** construir el `system prompt` en el cliente con `inventoryContext()` (productos + sugerencias de compra), de modo que todo se procesa en local: **sin servicios externos ni envío de datos a internet**.
 7. **El chat no funcionaba detrás de NGINX (500/504).** Tres causas: (a) `nginx.conf` no tenía el proxy a Ollama → se agregó `location /ollama/`; (b) el worker de nginx (`www-data`) no podía leer la carpeta del proyecto (`/home/...` con permisos `700`) → 500 en los estáticos, resuelto con permisos de tránsito (`chmod o+x`) o ajustando `root`; (c) la **primera** respuesta tarda porque Ollama carga el modelo en RAM y NGINX cortaba con **504** → `proxy_read_timeout 600s`.
 8. **`qwen3.5:4b` moría con `llama-server ... signal: killed`.** Era el **OOM killer**: el modelo (3,3 GB) no cabía en la RAM de la máquina de prueba (3,8 GB). **Solución:** documentar el requisito de RAM por modelo y ofrecer variantes livianas (`qwen3.5:0.8b`); el selector permite cambiar de modelo sin tocar código.
+9. **El modelo no decía su nombre y `qwen3.5` tardaba muchísimo en un «hola».** Dos causas: (a) los modelos chicos ignoran instrucciones complejas → se agregó al *system prompt* un **ejemplo** con la respuesta exacta que debe dar; (b) los modelos `qwen3.5` traen el **modo razonamiento activado**, que escribe un texto largo «en vivo» antes de responder → se envía **`think: false`**, y de paso `num_ctx: 2048` para aliviar la RAM. Además, al cambiar de modelo se limpia el chat para que no repita la identidad del anterior. Resultado probado: *«¿Qué modelo eres?»* → `Soy qwen2.5-coder:1.5b, una IA local de esta ferretería.` y con `qwen3.5:0.8b` → `qwen3.5:0.8b`, sin bloque de razonamiento.
 
 ---
 
