@@ -13,9 +13,11 @@ Los datos se guardan en `localStorage`, por lo que la app funciona por completo 
 - **Modificación principal del dominio:** todo el contenido se adaptó de *computación* a *ferretería* (categorías: herramientas, pinturas, fijaciones, fontanería, electricidad, jardinería…), y se agregó la integración con Ollama (Actividad 5).
 - **Repositorio de esta actividad:** <https://github.com/fabioandrescespedes7890-cmyk/actividad5-disenoweb2-cespedes>
 
+> **Nota sobre la «ñ»:** el nombre del repositorio (`actividad5-disenoweb2-cespedes`) va **sin «ñ»** porque GitHub no permite caracteres acentuados ni la «ñ» en los nombres de repositorio; es el nombre exacto que pide la tarea. En todo el resto de la documentación la palabra **diseño** se escribe correctamente **con «ñ»**.
+
 ---
 
-## 2. Modelo de Ollama utilizado
+## 2. Modelo de Ollama utilizado (nombre y versión) y comando para descargarlo
 
 | Elemento | Valor |
 | --- | --- |
@@ -43,7 +45,7 @@ curl http://localhost:11434/api/tags
 
 ---
 
-## 3. Instrucciones de ejecución
+## 3. Instrucciones de ejecución: pasos para iniciar Ollama (`ollama serve`) y el proyecto Vue (`npm install`, `npm run dev`)
 
 ### 3.1 Iniciar Ollama
 
@@ -126,7 +128,7 @@ location /ollama/ {
 
 ---
 
-## 4. Descripción de la integración con la API de Ollama
+## 4. Descripción de la integración: cómo se realizó la llamada a la API de Ollama, qué componente se creó o modificó, y qué estados se manejaron
 
 ### 4.1 Cómo se realiza la llamada a la API
 
@@ -196,7 +198,7 @@ Además se manejan: consultas rápidas (`QUICK_PROMPTS`), etiqueta de estado (`s
 
 ---
 
-## 5. Modificaciones visuales
+## 5. Modificaciones visuales: qué cambios se aplicaron para integrar el componente de chat al diseño existente
 
 El chat se integró al diseño existente reutilizando **las mismas variables CSS** del proyecto (`--border`, `--radius`, `--surface`, `--surface-soft`, `--accent`, `--accent-soft`, `--success`, `--danger`, `--shadow`, `--text-h`, `--text-muted`), de modo que comparte paleta, tipografía y radios con el resto de paneles:
 
