@@ -211,6 +211,7 @@ El chat se integró al diseño existente reutilizando **las mismas variables CSS
 - **Formulario** inferior con input flex + botón `.btn--primary` «Enviar» / `.btn--danger` «Detener», con foco usando `box-shadow: 0 0 0 3px var(--accent-soft)` (mismo estilo que los inputs del formulario de productos).
 - **Errores** en una franja `--danger-soft` con `role="alert"`, coherente con los avisos `.notice` de la app.
 - **Responsive:** todos los bloques usan `flex-wrap`, así se adapta a pantallas chicas sin reglas de media query nuevas.
+- **Cambio de fondo:** botón «Cambiar fondo» en la cabecera que recorre **5 tonos** (`#faf6ef` ferretería, `#f5f5f5` gris claro, `#f5f0e6` madera suave, `#e8f5e9` verde claro y `#fff3e0` ámbar claro) con `document.documentElement.style.setProperty('--bg', …)`. Como todo el proyecto (incluida la tarjeta del chat) se pinta con `var(--bg)`, el nuevo tono se aplica a toda la página **sin recargar** y sin romper la paleta de acentos ni los estados del chat.
 - Accesibilidad: `aria-labelledby` en la sección, `aria-live="polite"` en los mensajes y clases `sr-only` para las etiquetas ocultas.
 
 ---
