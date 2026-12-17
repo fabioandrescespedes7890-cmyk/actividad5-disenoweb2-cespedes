@@ -21,19 +21,39 @@ const searchTerm = ref('')
 const notice = ref(null)
 let noticeTimer = null
 
-// Cambios de fondo (5 opciones, todas en tonos oscuros)
-const bgColors = [
-  '#131110', // grafito cálido (default ferretería)
-  '#17171a', // gris carbón
-  '#101410', // verde muy oscuro
-  '#16110d', // marrón muy oscuro
-  '#0e1118', // azul muy oscuro
+// Cambios de fondo: 10 opciones que **alternan entre oscuro y claro**.
+// Cada opción trae su tema, de modo que el botón puede llevar la página
+// de un fondo oscuro a uno claro (y viceversa) con todo el resto de la
+// paleta —textos, tarjetas, bordes— cambiando en conjunto.
+const fondos = [
+  { bg: '#131110', tema: 'oscuro' }, // grafito cálido (default)
+  { bg: '#faf6ef', tema: 'claro' }, // ferretería marfil
+  { bg: '#17171a', tema: 'oscuro' }, // carbón
+  { bg: '#f5f5f5', tema: 'claro' }, // gris claro
+  { bg: '#101410', tema: 'oscuro' }, // verde muy oscuro
+  { bg: '#f5f0e6', tema: 'claro' }, // madera suave
+  { bg: '#16110d', tema: 'oscuro' }, // marrón muy oscuro
+  { bg: '#e8f5e9', tema: 'claro' }, // verde claro
+  { bg: '#0e1118', tema: 'oscuro' }, // azul muy oscuro
+  { bg: '#fff3e0', tema: 'claro' }, // ámbar claro
 ]
 let bgIndex = 0
 
+const temaActual = ref('oscuro')
+
+// El botón dice a dónde va: si el fondo está oscuro, ofrece el claro.
+const etiquetaFondo = computed(() =>
+  temaActual.value === 'oscuro' ? 'Cambiar a fondo claro' : 'Cambiar a fondo oscuro',
+)
+
 function toggleBg() {
-  bgIndex = (bgIndex + 1) % bgColors.length
-  document.documentElement.style.setProperty('--bg', bgColors[bgIndex])
+  bgIndex = (bgIndex + 1) % fondos.length
+  const { bg, tema } = fondos[bgIndex]
+  document.documentElement.style.setProperty('--bg', bg)
+  document.documentElement.setAttribute('data-tema', tema)
+  temaActual.value = tema
+  // el color de la barra del navegador móvil sigue al fondo elegido
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg)
 }
 
 // Búsqueda sin importar mayúsculas ni acentos: "electrica" encuentra "Eléctrica"
@@ -134,7 +154,7 @@ onBeforeUnmount(() => {
       <div class="app-header__text">
         <p class="eyebrow">Inventario</p>
         <h1>Productos de ferretería</h1>
-        <button @click="toggleBg" class="btn btn--ghost btn--sm">Cambiar fondo</button>
+        <button @click="toggleBg" class="btn btn--ghost btn--sm">{{ etiquetaFondo }}</button>
         <p class="subtitle">
           Gestiona herramientas, pinturas, fijaciones y más. Todo se guarda en tu navegador.
         </p>

@@ -55,6 +55,35 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* ---------------------------------------------------------------------------
+   Tema claro: se activa con <html data-tema="claro"> desde el botón
+   «Cambiar a fondo claro». Define toda la paleta clara; el color exacto del
+   fondo (--bg) lo elige el botón entre sus 10 tonos.
+   Especificidad: html[attr] (0,1,1) gana a :root (0,1,0), así que pisa el
+   tema oscuro sin necesidad de !important.
+--------------------------------------------------------------------------- */
+html[data-tema='claro'] {
+  --text: #57534e;
+  --text-h: #292524;
+  --text-muted: #78716c;
+  --surface: #ffffff;
+  --surface-soft: #fff7ed;
+  --border: #ecdcc8;
+  --accent: #ea580c;
+  --accent-hover: #c2410c;
+  --accent-soft: #ffedd5;
+  --accent-fill: #ea580c;
+  --accent-fill-hover: #c2410c;
+  --success: #15803d;
+  --success-soft: #dcfce7;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --warning: #b45309;
+  --warning-soft: #fef3c7;
+  --shadow: 0 1px 2px rgba(124, 45, 18, 0.06), 0 12px 32px -20px rgba(124, 45, 18, 0.28);
+  color-scheme: light;
+}
+
 /* La aplicación es siempre oscura: no se altera según prefers-color-scheme,
    para que el fondo oscuro sea el mismo en cualquier equipo. */
 
