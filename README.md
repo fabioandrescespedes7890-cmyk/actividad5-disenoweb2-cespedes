@@ -218,16 +218,19 @@ Además se manejan: consultas rápidas (`QUICK_PROMPTS`), etiqueta de estado (`s
 
 El chat se integró al diseño existente reutilizando **las mismas variables CSS** del proyecto (`--border`, `--radius`, `--surface`, `--surface-soft`, `--accent`, `--accent-soft`, `--success`, `--danger`, `--shadow`, `--text-h`, `--text-muted`), de modo que comparte paleta, tipografía y radios con el resto de paneles:
 
+- **Fondo oscuro en toda la página:** la paleta de `:root` se pasó a modo oscuro (fondo `#131110` grafito cálido, tarjetas `#1d1a18`, bordes `#3a342f`, texto `#e7e3de`) con `color-scheme: dark`, de modo que también los controles nativos (scrollbars, select, input) se pintan oscuros. El acento naranja de obra se subió a `#f97316` para que siga teniendo contraste sobre fondo oscuro, y se agregó `--accent-fill` (`#ea580c`) para los rellenos que llevan **texto blanco** (botón primario y burbuja del usuario), así el blanco sobre naranja no pierde legibilidad. Se eliminó el bloque `@media (prefers-color-scheme: dark)`, que forzaba una variante clara.
+- **Tipografías:** se descargaron dos fuentes de Google Fonts y se **auto-hospedaron** en `src/assets/fonts/` (subset *latin*, que incluye todos los acentos y la «ñ»), declaradas con `@font-face` y `font-display: swap`: **Space Grotesk** para títulos (`--display`, aplicada a `h1`/`h2`/`h3`) y **Manrope** para el cuerpo (`--sans`). Al viajar dentro del proyecto (47 KB en total), la tipografía se ve igual **sin conexión a internet** y sin depender de CDNs externos.
+
 - **Tarjeta contenedora** `.ollama-chat`: mismo borde/redondeado/sombra que los paneles `.panel`, con `margin-top: 24px` para separarla de las sugerencias de compra.
 - **Encabezado** con *badge* «Ollama local» (píldora en mayúsculas con `--accent-soft`) y **indicador de estado** con punto de color: verde (`--success`) cuando conecta, rojo (`--danger`) si Ollama no está, con texto *«Ollama no disponible (inicia: ollama serve)»*.
 - **Toolbar** con `<select>` de modelo, botón «Reconectar» y «Limpiar chat», usando los botones genéricos `.btn btn--ghost btn--sm` ya existentes.
 - **Chips de preguntas rápidas** `.ollama-chip`: píldoras con el color de acento, deshabilitadas mientras carga o si no hay modelo.
-- **Zona de mensajes** con scroll propio (`max-height: 340px`, `min-height: 150px`), borde redondeado y fondo `--surface-soft`; **burbujas** alineadas a la derecha para el usuario (fondo `--accent`, texto blanco) y a la izquierda para la IA, con etiqueta de rol en mayúsculas.
+- **Zona de mensajes** con scroll propio (`max-height: 340px`, `min-height: 150px`), borde redondeado y fondo `--surface-soft`; **burbujas** alineadas a la derecha para el usuario (fondo `--accent-fill`, texto blanco) y a la izquierda para la IA, con etiqueta de rol en mayúsculas.
 - **Razonamiento del modelo** en un `<details>` plegable (no ensucia la conversación) y texto `pre-wrap` para conservar saltos de línea.
 - **Formulario** inferior con input flex + botón `.btn--primary` «Enviar» / `.btn--danger` «Detener», con foco usando `box-shadow: 0 0 0 3px var(--accent-soft)` (mismo estilo que los inputs del formulario de productos).
 - **Errores** en una franja `--danger-soft` con `role="alert"`, coherente con los avisos `.notice` de la app.
 - **Responsive:** todos los bloques usan `flex-wrap`, así se adapta a pantallas chicas sin reglas de media query nuevas.
-- **Cambio de fondo:** botón «Cambiar fondo» en la cabecera que recorre **5 tonos** (`#faf6ef` ferretería, `#f5f5f5` gris claro, `#f5f0e6` madera suave, `#e8f5e9` verde claro y `#fff3e0` ámbar claro) con `document.documentElement.style.setProperty('--bg', …)`. Como todo el proyecto (incluida la tarjeta del chat) se pinta con `var(--bg)`, el nuevo tono se aplica a toda la página **sin recargar** y sin romper la paleta de acentos ni los estados del chat.
+- **Cambio de fondo:** botón «Cambiar fondo» en la cabecera que recorre **5 tonos oscuros** (`#131110` grafito cálido, `#17171a` gris carbón, `#101410` verde muy oscuro, `#16110d` marrón muy oscuro y `#0e1118` azul muy oscuro) con `document.documentElement.style.setProperty('--bg', …)`. Como todo el proyecto (incluida la tarjeta del chat) se pinta con `var(--bg)`, el nuevo tono se aplica a toda la página **sin recargar** y sin romper la paleta de acentos ni los estados del chat.
 - Accesibilidad: `aria-labelledby` en la sección, `aria-live="polite"` en los mensajes y clases `sr-only` para las etiquetas ocultas.
 
 ---
@@ -253,6 +256,8 @@ El chat se integró al diseño existente reutilizando **las mismas variables CSS
 - `src/components/ProductList.vue` — Tabla de inventario con badges de stock.
 - `src/components/PurchaseSuggestions.vue` — Sugerencias de compra de la IA local.
 - `src/components/OllamaChat.vue` — **Chat con Ollama (Actividad 5).**
+- `src/style.css` — variables de diseño (paleta en modo oscuro), `@font-face` de las tipografías y todos los estilos.
+- `src/assets/fonts/` — fuentes auto-hospedadas `manrope-latin.woff2` y `space-grotesk-latin.woff2` (subset *latin*, con acentos y «ñ»).
 - `src/App.vue` — Layout, estadísticas, búsqueda, avisos y montaje del chat.
 - `vite.config.js` — Puerto 5173, `host: '0.0.0.0'` y proxy `/ollama` → `127.0.0.1:11434` (desarrollo).
 - `nginx.conf` — Puerto 8080: sirve `dist/` **y** hace de proxy `/ollama` → `127.0.0.1:11434` (producción, local y externo).

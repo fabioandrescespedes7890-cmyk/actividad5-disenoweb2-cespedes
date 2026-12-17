@@ -1,59 +1,62 @@
+/* ------------------------------------------------------------------
+   Tipografías auto-hospedadas: descargadas de Google Fonts (subset latin,
+   que incluye todos los acentos y la «ñ» del español). Al viajar dentro
+   del proyecto, la página se ve igual aunque no haya internet.
+------------------------------------------------------------------- */
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('./assets/fonts/manrope-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./assets/fonts/space-grotesk-latin.woff2') format('woff2');
+}
+
 :root {
-  /* Paleta ferretería clara: naranja obra, ámbar, acero cálido y fondos marfil */
-  --text: #57534e;
-  --text-h: #292524;
-  --text-muted: #78716c;
-  --bg: #faf6ef;
-  --surface: #ffffff;
-  --surface-soft: #fff7ed;
-  --border: #ecdcc8;
-  --accent: #ea580c;
-  --accent-hover: #c2410c;
-  --accent-soft: #ffedd5;
-  --success: #15803d;
-  --success-soft: #dcfce7;
-  --danger: #b91c1c;
-  --danger-soft: #fee2e2;
-  --warning: #b45309;
-  --warning-soft: #fef3c7;
-  --shadow: 0 1px 2px rgba(124, 45, 18, 0.06), 0 12px 32px -20px rgba(124, 45, 18, 0.28);
+  /* Paleta ferretería en modo oscuro: grafito cálido, naranja de obra y ámbar */
+  --text: #e7e3de;
+  --text-h: #fdfbf9;
+  --text-muted: #a29b94;
+  --bg: #131110;
+  --surface: #1d1a18;
+  --surface-soft: #262220;
+  --border: #3a342f;
+  --accent: #f97316;
+  --accent-hover: #fdba74;
+  --accent-soft: rgba(249, 115, 22, 0.16);
+  /* rellenos sólidos que llevan texto blanco encima (botón y burbuja) */
+  --accent-fill: #ea580c;
+  --accent-fill-hover: #c2410c;
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.14);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.14);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -24px rgba(0, 0, 0, 0.9);
   --radius: 12px;
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --sans: 'Manrope', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --display: 'Space Grotesk', 'Manrope', system-ui, sans-serif;
 
   font: 16px/1.5 var(--sans);
   color: var(--text);
   background: var(--bg);
-  /* background-image: linear-gradient(180deg, #fff7ed 0%, #faf6ef 180px); */
-  color-scheme: light;
+  color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-@media (prefers-color-scheme: dark) {
-  /* Sin modo oscuro: se mantiene una variante clara y cálida de ferretería */
-  :root {
-    --text: #44403c;
-    --text-h: #1c1917;
-    --text-muted: #78716c;
-    --bg: #f3ead9;
-    --surface: #fffaf3;
-    --surface-soft: #ffedd5;
-    --border: #e2cdb0;
-    --accent: #ea580c;
-    --accent-hover: #c2410c;
-    --accent-soft: #ffedd5;
-    --success: #15803d;
-    --success-soft: #dcfce7;
-    --danger: #b91c1c;
-    --danger-soft: #fee2e2;
-    --warning: #b45309;
-    --warning-soft: #fef3c7;
-    --shadow: 0 1px 2px rgba(124, 45, 18, 0.08), 0 12px 32px -20px rgba(124, 45, 18, 0.3);
-    /* background-image: linear-gradient(180deg, #ffedd5 0%, #f3ead9 180px); */
-  }
-}
+/* La aplicación es siempre oscura: no se altera según prefers-color-scheme,
+   para que el fondo oscuro sea el mismo en cualquier equipo. */
 
 * {
   box-sizing: border-box;
@@ -65,20 +68,28 @@ body {
 }
 
 h1,
-h2 {
+h2,
+h3 {
   color: var(--text-h);
   margin: 0;
   line-height: 1.2;
+  /* Space Grotesk: tipografía de títulos, más carácter que la del cuerpo */
+  font-family: var(--display);
 }
 
 h1 {
-  font-size: clamp(1.75rem, 3.5vw, 2.35rem);
-  letter-spacing: -0.04em;
+  font-size: clamp(1.85rem, 3.6vw, 2.5rem);
+  letter-spacing: -0.03em;
 }
 
 h2 {
-  font-size: 1.1rem;
-  letter-spacing: -0.02em;
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+}
+
+h3 {
+  font-size: 1rem;
+  letter-spacing: -0.01em;
 }
 
 p {
@@ -335,12 +346,12 @@ input {
 }
 
 .btn--primary {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #ffffff;
 }
 
 .btn--primary:hover {
-  background: var(--accent-hover);
+  background: var(--accent-fill-hover);
 }
 
 .btn--ghost {
@@ -663,7 +674,7 @@ input {
 .ollama-chat__messages { margin-top: 14px; min-height: 150px; max-height: 340px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .ollama-chat__empty { margin: auto; color: var(--text-muted); font-size: 0.88rem; text-align: center; }
 .ollama-msg { max-width: 88%; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); }
-.ollama-msg--user { align-self: flex-end; background: var(--accent); border-color: var(--accent); color: #fff; }
+.ollama-msg--user { align-self: flex-end; background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
 .ollama-msg--assistant { align-self: flex-start; }
 .ollama-msg__role { display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.85; margin-bottom: 3px; }
 .ollama-msg__text { margin: 0; font-size: 0.9rem; white-space: pre-wrap; word-break: break-word; }

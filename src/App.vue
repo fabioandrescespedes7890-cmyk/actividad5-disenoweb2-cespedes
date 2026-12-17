@@ -21,13 +21,13 @@ const searchTerm = ref('')
 const notice = ref(null)
 let noticeTimer = null
 
-// Cambios de fondo (5 opciones)
+// Cambios de fondo (5 opciones, todas en tonos oscuros)
 const bgColors = [
-  '#faf6ef', // default ferretería
-  '#f5f5f5', // gris claro
-  '#f5f0e6', // madera suave
-  '#e8f5e9', // verde claro
-  '#fff3e0', // ámbar claro
+  '#131110', // grafito cálido (default ferretería)
+  '#17171a', // gris carbón
+  '#101410', // verde muy oscuro
+  '#16110d', // marrón muy oscuro
+  '#0e1118', // azul muy oscuro
 ]
 let bgIndex = 0
 
